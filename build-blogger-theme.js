@@ -96,13 +96,19 @@ const html = `<?xml version="1.0" encoding="UTF-8" ?>
   ]
 }
 //]]></script>
-<!-- MONETAG VERIFICATION META TAG GOES HERE -->
+<!-- ADSTERRA POPUNDER -->
+<script data-cfasync='false' src='https://abscloud.org/1/aee997c7af32fcc7ce3cccc6ab3bf4c7'></script>
 <b:skin><![CDATA[
 ${css}
 ]]></b:skin>
 </head>
 <body>
-<div class='ad-slot ad-top' data-adsterra='banner' id='ad-top' aria-label='Advertisement'><!-- PASTE TOP AD CODE (Monetag / PopAds / Adsterra) HERE --></div>
+<div class='ad-slot ad-top' data-adsterra='banner' id='ad-top' aria-label='Advertisement'>
+  <script type='text/javascript'>//<![CDATA[
+  atOptions = {'key':'858b3db0f814729b642ae2f48d016791','format':'iframe','height':90,'width':728,'params':{}};
+  //]]></script>
+  <script data-cfasync='false' src='https://bauval.org/22/858b3db0f814729b642ae2f48d016791'></script>
+</div>
 <main class='wrap'>
   <header>
     <div class='logo-row'>
@@ -119,7 +125,16 @@ ${css}
   </header>
   <section aria-label='Finalist leaderboard' class='board' id='board'></section>
   <div class='actions'><span class='summary' id='summary'></span></div>
-  <div class='ad-slot ad-inline' data-adsterra='native' id='ad-inline' aria-label='Advertisement'><!-- PASTE IN-FEED AD CODE HERE --></div>
+  <div class='ad-slot ad-inline' data-adsterra='native' id='ad-inline' aria-label='Advertisement'>
+    <script async='async' fetchpriority='high' data-cfasync='false' src='https://bauval.org/21/007b41e977082bb7a2a6ee833599ef1a'></script>
+    <div id='container-007b41e977082bb7a2a6ee833599ef1a'></div>
+  </div>
+  <div class='ad-slot ad-mid' data-adsterra='banner-300x250' id='ad-mid' aria-label='Advertisement'>
+    <script type='text/javascript'>//<![CDATA[
+    atOptions = {'key':'7fbaccf68c0b0a7d130ef51ce7039c78','format':'iframe','height':250,'width':300,'params':{}};
+    //]]></script>
+    <script data-cfasync='false' src='https://bauval.org/22/7fbaccf68c0b0a7d130ef51ce7039c78'></script>
+  </div>
   <p class='note'>Unofficial fan poll for fun. Official votes count only in the JioHotstar app.</p>
   <section aria-label='About Bigg Boss Kannada 13 Fan Poll' class='seo-copy' style='margin-top:28px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.65'>
     <h2 style='font-size:14px;color:var(--ink);margin:0 0 8px'>Bigg Boss Kannada 13 (BBK13) Finale Voting Trend</h2>
@@ -127,12 +142,19 @@ ${css}
     <p style='margin:0'>Share this live poll with your BBK13 fan club to push your favourite finalist to #1. Note: official Bigg Boss Kannada 13 votes count only in the JioHotstar app.</p>
   </section>
 </main>
-<div class='ad-slot ad-bottom' data-adsterra='banner' id='ad-bottom' aria-label='Advertisement'><!-- PASTE BOTTOM AD CODE HERE --></div>
+<div class='ad-slot ad-bottom' data-adsterra='banner' id='ad-bottom' aria-label='Advertisement'>
+  <script type='text/javascript'>//<![CDATA[
+  atOptions = {'key':'4e7f7f6bbc7af208d104e7e7b87203c7','format':'iframe','height':50,'width':320,'params':{}};
+  //]]></script>
+  <script data-cfasync='false' src='https://bauval.org/22/4e7f7f6bbc7af208d104e7e7b87203c7'></script>
+</div>
 <div aria-live='polite' class='toast' id='toast' role='status'></div>
 <div style='display:none'><b:section id='hidden' maxwidgets='0' showaddelement='no'/></div>
 <script>//<![CDATA[
 ${js}
 //]]></script>
+<!-- ADSTERRA SOCIAL BAR -->
+<script data-cfasync='false' src='https://bauval.org/14/d4e8e7f253bc8d5385e7ff4943723b9c'></script>
 </body>
 </html>
 `;

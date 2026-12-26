@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+<meta charset='UTF-8'/>
+<meta content='width=device-width, initial-scale=1' name='viewport'/>
+<b:include data='blog' name='all-head-content'/>
+<title><data:blog.pageTitle/></title>
+<b:if cond='data:blog.url == data:blog.homepageUrl'><meta content='Cast your +1 fan vote for the Bigg Boss Kannada 13 finale and push your favourite to #1 on the leaderboard.' name='description'/></b:if>
+<b:skin><![CDATA[
+:root {
+  --bg: #faf9f6;
+  --surface: #ffffff;
+  --ink: #1c1924;
+  --muted: #777182;
+  --line: #e9e5de;
+  --accent: #c98b1e;
+  --accent-bg: #fff8e8;
+  --accent-line: #f0cf88;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.wrap { max-width: 680px; margin: 0 auto; padding: 40px 20px 48px; }
+
+header { text-align: center; margin-bottom: 26px; }
+.logo-row { display: inline-flex; align-items: center; gap: 10px; }
+.eye { width: 42px; height: 24px; }
+.kicker { font-size: 11px; font-weight: 800; letter-spacing: .18em; color: var(--accent); }
+h1 { font-size: clamp(28px, 5vw, 38px); margin: 10px 0 2px; letter-spacing: -.02em; }
+.heading-note { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0; font-size: 13px; }
+.sub strong { color: var(--ink); }
+
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.row {
+  display: grid; grid-template-columns: 34px 46px 1fr auto; align-items: center; gap: 14px;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+}
+.row:last-child { border-bottom: 0; }
+.row.leader { background: var(--accent-bg); }
+.row.yours { box-shadow: inset 3px 0 0 var(--accent); }
+
+.rank { font-size: 17px; font-weight: 800; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.row.leader .rank { color: var(--accent); }
+.row img {
+  width: 46px; height: 54px; object-fit: cover; object-position: center top;
+  border-radius: 8px; border: 1px solid var(--line); background: #eee;
+}
+.info { min-width: 0; }
+.name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kn { font-size: 12px; font-weight: 400; color: var(--muted); }
+.pill { font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; }
+.votes { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.votes b { color: var(--ink); }
+
+.vote {
+  padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700;
+  cursor: pointer; white-space: nowrap; transition: border-color .12s, background .12s, transform .12s;
+}
+.vote:hover { border-color: var(--accent); color: var(--accent); }
+.vote.tap { transform: scale(.96); background: var(--accent); border-color: var(--accent); color: #fff; }
+.row.yours .vote { background: var(--accent); border-color: var(--accent); color: #fff; cursor: default; }
+
+.actions { margin: 14px 4px 0; font-size: 13px; color: var(--muted); }
+.note { text-align: center; color: var(--muted); font-size: 12px; margin: 22px 0 0; }
+
+/* Ad slots: responsive, clearly visible on desktop and mobile */
+.ad-slot {
+  display: flex; align-items: center; justify-content: center;
+  margin: 18px auto; max-width: 970px; width: calc(100% - 28px);
+  min-height: 100px; border: 1px dashed #dcd6cc; border-radius: 10px;
+  background: #f2efe9; color: #9b94a5; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  overflow: hidden;
+}
+.ad-slot:empty::before { content: "Ad space"; }
+.ad-slot > * { width: 100%; }
+.ad-top { margin-top: 14px; min-height: 90px; }
+.ad-inline { min-height: 100px; }
+.ad-bottom { margin-bottom: 14px; min-height: 90px; }
+@media (min-width: 768px) { .ad-top, .ad-bottom { min-height: 90px; } }
+@media (max-width: 767px) { .ad-top, .ad-bottom { min-height: 100px; } }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px);
+  padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff;
+  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; z-index: 20;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 480px) {
+  .wrap { padding: 26px 14px 36px; }
+  .row { grid-template-columns: 26px 42px 1fr auto; gap: 10px; padding: 12px 12px; }
+  .row img { width: 42px; height: 50px; }
+  .vote { padding: 7px 10px; font-size: 12px; }
+  .kn { display: none; }
+}
+
+]]></b:skin>
+</head>
+<body>
+<div class='ad-slot ad-top' data-adsterra='banner' id='ad-top' aria-label='Advertisement'><!-- PASTE TOP AD CODE (Monetag / PopAds / Adsterra) HERE --></div>
+<main class='wrap'>
+  <header>
+    <div class='logo-row'>
+      <svg aria-hidden='true' class='eye' viewBox='0 0 100 56'>
+        <path d='M4 28 Q50 -6 96 28 Q50 62 4 28 Z' fill='none' stroke='#d6a13a' stroke-width='3'/>
+        <circle cx='50' cy='28' fill='#a64b86' r='17' stroke='#f6c453' stroke-width='2'/>
+        <circle cx='50' cy='28' fill='#140b20' r='7'/>
+      </svg>
+      <span class='kicker'>COLORS KANNADA · SEASON 13</span>
+    </div>
+    <h1>Fans ka Faisla</h1>
+    <p class='heading-note'>Bigg Boss Kannada 13 · Finale Fan Leaderboard</p>
+    <p class='sub'>Unlimited votes · 27 Dec, 7 PM IST · Every tap adds <strong>+1</strong> and pushes your pick up the board.</p>
+  </header>
+  <section aria-label='Finalist leaderboard' class='board' id='board'></section>
+  <div class='actions'><span class='summary' id='summary'></span></div>
+  <div class='ad-slot ad-inline' data-adsterra='native' id='ad-inline' aria-label='Advertisement'><!-- PASTE IN-FEED AD CODE HERE --></div>
+  <p class='note'>Unofficial fan poll for fun. Official votes count only in the JioHotstar app.</p>
+</main>
+<div class='ad-slot ad-bottom' data-adsterra='banner' id='ad-bottom' aria-label='Advertisement'><!-- PASTE BOTTOM AD CODE HERE --></div>
+<div aria-live='polite' class='toast' id='toast' role='status'></div>
+<div style='display:none'><b:section id='hidden' maxwidgets='0' showaddelement='no'/></div>
+<script>//<![CDATA[
+window.BBK_API_BASE = "https://YOUR-BACKEND.onrender.com";
+const FINALISTS = [
+  { id: "dhanush", name: "Dhanush Manjunath", kn: "ಧನುಷ್ ಮಂಜುನಾಥ್", photo: "https://static.wikia.nocookie.net/bigbrother/images/2/20/Kannada13_Dhanush_Large.jpg/revision/latest/scale-to-width-down/1200?cb=20260907071008" },
+  { id: "asiya",   name: "Aasiya Firdose",    kn: "ಆಸಿಯಾ ಫಿರ್ದೋಸ್",  photo: "https://static.wikia.nocookie.net/bigbrother/images/3/35/Kannada13_Asiya_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907081453"   },
+  { id: "thandav", name: "Thandav Ram",       kn: "ತಾಂಡವ್ ರಾಮ್",     photo: "https://static.wikia.nocookie.net/bigbrother/images/e/eb/Kannada13_Thandav_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907081753" },
+  { id: "ganavi",  name: "Ganavi Gowda",      kn: "ಗನವಿ ಗೌಡ",       photo: "https://static.wikia.nocookie.net/bigbrother/images/e/e2/Kannada13_Ganavi_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260927191620"  },
+  { id: "yashas",  name: "Yashas Krishna",    kn: "ಯಶಸ್ ಕೃಷ್ಣ",      photo: "https://static.wikia.nocookie.net/bigbrother/images/6/63/Kannada13_Yashas_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907082658"  }
+];
+
+const DELAY = 120; // small, barely noticeable settle
+const API_BASE = window.BBK_API_BASE || ""; // set to your deployed backend URL on Blogger
+const VOTER_KEY = "bbk13-voter-id";
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "v-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+let voterToken = (() => { try { return localStorage.getItem(VOTER_KEY) || (localStorage.setItem(VOTER_KEY, uuid()), localStorage.getItem(VOTER_KEY)); } catch { return uuid(); } })();
+
+let counts = Object.fromEntries(FINALISTS.map(f => [f.id, 0]));
+let myVotes = {}; // this browser's votes per contestant (display only; all votes are final)
+let apiOnline = false;
+let busy = false;
+let queued = [];
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function getChallenge() {
+  const res = await fetch(API_BASE + "/api/challenge", { cache: "no-store" });
+  if (!res.ok) throw new Error("challenge");
+  return await res.json();
+}
+
+async function solve(ch) {
+  const prefix = "0".repeat(ch.difficulty);
+  for (let i = 0; i < 200_000; i++) {
+    const solution = String(i);
+    if ((await sha256Hex(`${ch.nonce}:${solution}`)).startsWith(prefix)) return { ...ch, solution };
+  }
+  throw new Error("pow");
+}
+
+async function load() {
+  try {
+    const res = await fetch(API_BASE + "/api/results", { cache: "no-store" });
+    if (!res.ok) throw new Error("api");
+    const data = await res.json();
+    counts = data.counts || counts;
+    apiOnline = true;
+  } catch {
+    apiOnline = false;
+    try { myVotes = JSON.parse(localStorage.getItem("bbk13-my-votes") || "{}"); } catch {}
+    counts = Object.fromEntries(FINALISTS.map(f => [f.id, myVotes[f.id] || 0]));
+  }
+  render();
+}
+
+function view() {
+  return FINALISTS
+    .map((f, idx) => ({ ...f, idx, votes: counts[f.id] || 0 }))
+    .sort((a, b) => b.votes - a.votes || a.idx - b.idx);
+}
+
+function render() {
+  const rows = view();
+  const total = rows.reduce((s, r) => s + r.votes, 0);
+  const mine = Object.values(myVotes).reduce((a, b) => a + b, 0);
+
+  document.getElementById("board").innerHTML = rows.map((f, i) => {
+    const n = myVotes[f.id] || 0;
+    return `
+    <div class="row ${i === 0 ? "leader" : ""} ${n ? "yours" : ""}">
+      <div class="rank">#${i + 1}</div>
+      <img src="${f.photo}" alt="${f.name}" />
+      <div class="info">
+        <div class="name">${f.name} <span class="kn">${f.kn}</span> ${n ? `<span class="pill">+${n} yours</span>` : ""}</div>
+        <div class="votes"><b>${f.votes}</b> vote${f.votes === 1 ? "" : "s"}${total ? ` · ${(f.votes / total * 100).toFixed(1)}%` : ""}</div>
+      </div>
+      <button type="button" class="vote" data-id="${f.id}">Vote +1</button>
+    </div>`;
+  }).join("");
+
+  document.getElementById("summary").textContent = mine
+    ? `${mine} vote${mine === 1 ? "" : "s"} cast · ${rows[0].name} leads with ${rows[0].votes}`
+    : "Tap any contestant to push them to #1 · every vote is final";
+}
+
+let t;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(t);
+  t = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+async function flush() {
+  if (busy) return;
+  busy = true;
+  const batch = queued.splice(0, queued.length);
+  const touches = new Set(batch);
+  document.querySelectorAll(".vote").forEach(b => { if (touches.has(b.dataset.id)) b.classList.add("tap"); });
+  await new Promise(r => setTimeout(r, DELAY));
+
+  try {
+    if (apiOnline) {
+      for (const id of batch) {
+        const ch = await solve(await getChallenge());
+        const res = await fetch(API_BASE + "/api/vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contestantId: id, voterToken, challenge: ch, website: "" })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          toast(err.error || "Vote throttled — slow down a little");
+          break;
+        }
+        const data = await res.json();
+        counts = data.counts || counts;
+        myVotes[id] = (myVotes[id] || 0) + 1;
+      }
+    } else {
+      for (const id of batch) {
+        counts[id] = (counts[id] || 0) + 1;
+        myVotes[id] = (myVotes[id] || 0) + 1;
+      }
+    }
+    try { localStorage.setItem("bbk13-my-votes", JSON.stringify(myVotes)); } catch {}
+    if (batch.length) {
+      const f = FINALISTS.find(x => x.id === batch[batch.length - 1]);
+      toast(`${f.name} +${batch.length} · ${view()[0].name} leads`);
+    }
+  } catch {
+    toast("Network error — please try again");
+  } finally {
+    busy = false;
+    render();
+    if (queued.length) flush();
+  }
+}
+
+document.getElementById("board").addEventListener("click", e => {
+  const btn = e.target.closest("[data-id]");
+  if (!btn) return;
+  queued.push(btn.dataset.id);
+  flush();
+});
+
+load();
+
+//]]></script>
+</body>
+</html>

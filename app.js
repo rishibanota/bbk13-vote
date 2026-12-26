@@ -6,17 +6,34 @@ const FINALISTS = [
   { id: "yashas",  name: "Yashas Krishna",    kn: "ಯಶಸ್ ಕೃಷ್ಣ",      photo: "assets/yashas.webp"  }
 ];
 
-const DELAY = 120; // small, barely noticeable settle
-const API_BASE = window.BBK_API_BASE || ""; // set to your deployed backend URL on Blogger
+const FLUSH_DEBOUNCE_MS = 750; // batches rapid/auto-clicks smoothly (~5/sec max on server)
+const MAX_BATCH = 10;          // matches server MAX_BATCH_VOTES
+const POLL_MS = 20_000;        // light polling to preserve free-tier limits
+const API_BASE = window.BBK_API_BASE || "";
 const VOTER_KEY = "bbk13-voter-id";
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "v-" + Date.now() + "-" + Math.random().toString(36).slice(2));
 let voterToken = (() => { try { return localStorage.getItem(VOTER_KEY) || (localStorage.setItem(VOTER_KEY, uuid()), localStorage.getItem(VOTER_KEY)); } catch { return uuid(); } })();
 
-let counts = Object.fromEntries(FINALISTS.map(f => [f.id, 0]));
-let myVotes = {}; // this browser's votes per contestant (display only; all votes are final)
+let serverCounts = Object.fromEntries(FINALISTS.map(f => [f.id, 0]));
+let pendingDelta = Object.fromEntries(FINALISTS.map(f => [f.id, 0]));
+let inFlightDelta = Object.fromEntries(FINALISTS.map(f => [f.id, 0]));
+let myVotes = (() => { try { return JSON.parse(localStorage.getItem("bbk13-my-votes") || "{}"); } catch { return {}; } })();
+
 let apiOnline = false;
-let busy = false;
-let queued = [];
+let flushing = false;
+let flushTimer = null;
+let saveTimer = null;
+let nextChallenge = null;
+let lastOrder = "";
+const prevRanks = new Map();
+const rowEls = new Map();
+
+function displayCount(id) {
+  return (serverCounts[id] || 0) + (pendingDelta[id] || 0) + (inFlightDelta[id] || 0);
+}
+function totalPending() {
+  return FINALISTS.reduce((s, f) => s + (pendingDelta[f.id] || 0), 0);
+}
 
 async function sha256Hex(str) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
@@ -24,9 +41,22 @@ async function sha256Hex(str) {
 }
 
 async function getChallenge() {
+  if (nextChallenge && nextChallenge.exp - Date.now() > 8000) {
+    const ch = nextChallenge;
+    nextChallenge = null;
+    return ch;
+  }
   const res = await fetch(API_BASE + "/api/challenge", { cache: "no-store" });
   if (!res.ok) throw new Error("challenge");
   return await res.json();
+}
+
+function prefetchChallenge() {
+  if (!apiOnline || nextChallenge) return;
+  fetch(API_BASE + "/api/challenge", { cache: "no-store" })
+    .then(r => (r.ok ? r.json() : null))
+    .then(ch => { if (ch) nextChallenge = ch; })
+    .catch(() => {});
 }
 
 async function solve(ch) {
@@ -40,92 +70,103 @@ async function solve(ch) {
 
 async function load() {
   try {
-    const res = await fetch(API_BASE + "/api/results", { cache: "no-store" });
+    const res = await fetch(API_BASE + "/api/results");
     if (!res.ok) throw new Error("api");
     const data = await res.json();
-    counts = data.counts || counts;
+    serverCounts = data.counts || serverCounts;
     apiOnline = true;
+    prefetchChallenge();
   } catch {
     apiOnline = false;
-    try { myVotes = JSON.parse(localStorage.getItem("bbk13-my-votes") || "{}"); } catch {}
-    counts = Object.fromEntries(FINALISTS.map(f => [f.id, myVotes[f.id] || 0]));
+    serverCounts = Object.fromEntries(FINALISTS.map(f => [f.id, myVotes[f.id] || 0]));
   }
-  render();
+  render(true);
 }
 
 function view() {
   return FINALISTS
-    .map((f, idx) => ({ ...f, idx, votes: counts[f.id] || 0 }))
+    .map((f, idx) => ({ ...f, idx, votes: displayCount(f.id) }))
     .sort((a, b) => b.votes - a.votes || a.idx - b.idx);
 }
 
-const prevRanks = new Map();
-
 function ensureRow(board, f) {
-  let el = board.querySelector(`[data-row-id="${f.id}"]`);
-  if (el) return el;
-  el = document.createElement("div");
+  let refs = rowEls.get(f.id);
+  if (refs) return refs;
+  const el = document.createElement("div");
   el.className = "row";
   el.dataset.rowId = f.id;
   el.innerHTML = `
     <div class="rank"></div>
-    <img src="${f.photo}" alt="${f.name}" />
+    <img src="${f.photo}" alt="${f.name}" loading="lazy" decoding="async" />
     <div class="info">
       <div class="name">${f.name} <span class="kn">${f.kn}</span> <span class="pill" hidden></span></div>
       <div class="votes"><b>0</b> votes</div>
     </div>
     <button type="button" class="vote" data-id="${f.id}">Vote +1</button>`;
   board.appendChild(el);
-  return el;
+  refs = {
+    el,
+    rank: el.querySelector(".rank"),
+    pill: el.querySelector(".pill"),
+    votes: el.querySelector(".votes"),
+    btn: el.querySelector(".vote")
+  };
+  rowEls.set(f.id, refs);
+  return refs;
 }
 
-function render() {
+function render(allowAnimate) {
   const board = document.getElementById("board");
   const rows = view();
   const total = rows.reduce((s, r) => s + r.votes, 0);
   const mine = Object.values(myVotes).reduce((a, b) => a + b, 0);
+  const orderKey = rows.map(r => r.id).join(",");
+  const orderChanged = lastOrder !== "" && orderKey !== lastOrder;
 
-  // FLIP (First): capture current row Y positions before reordering
-  const firstTop = new Map();
-  for (const el of board.children) {
-    if (el.dataset.rowId) firstTop.set(el.dataset.rowId, el.getBoundingClientRect().top);
+  // Skip layout reads/reflows completely when order hasn't changed (60fps auto-click!)
+  let firstTop = null;
+  if (allowAnimate && orderChanged) {
+    firstTop = new Map();
+    for (const r of rows) {
+      const refs = rowEls.get(r.id);
+      if (refs) firstTop.set(r.id, refs.el.getBoundingClientRect().top);
+    }
   }
 
   const moved = [];
   rows.forEach((f, i) => {
     const n = myVotes[f.id] || 0;
-    const el = ensureRow(board, f);
+    const refs = ensureRow(board, f);
     const oldRank = prevRanks.has(f.id) ? prevRanks.get(f.id) : i;
     prevRanks.set(f.id, i);
 
-    el.className = `row${i === 0 ? " leader" : ""}${n ? " yours" : ""}${i < oldRank ? " moved-up" : ""}`;
-    el.querySelector(".rank").textContent = `#${i + 1}`;
-    const pill = el.querySelector(".pill");
-    if (n) { pill.hidden = false; pill.textContent = `+${n} yours`; }
-    else { pill.hidden = true; }
-    el.querySelector(".votes").innerHTML = `<b>${f.votes}</b> vote${f.votes === 1 ? "" : "s"}${total ? ` · ${(f.votes / total * 100).toFixed(1)}%` : ""}`;
-    const btn = el.querySelector(".vote");
-    btn.classList.remove("tap");
+    const movedUp = orderChanged && i < oldRank;
+    refs.el.className = `row${i === 0 ? " leader" : ""}${n ? " yours" : ""}${movedUp ? " moved-up" : ""}`;
+    refs.rank.textContent = `#${i + 1}`;
+    if (n) { refs.pill.hidden = false; refs.pill.textContent = `+${n} yours`; }
+    else { refs.pill.hidden = true; }
+    refs.votes.innerHTML = `<b>${f.votes}</b> vote${f.votes === 1 ? "" : "s"}${total ? ` · ${(f.votes / total * 100).toFixed(1)}%` : ""}`;
 
-    board.appendChild(el); // reorders live DOM node sorted by votes descending
-    if (i < oldRank) moved.push(el);
+    if (orderChanged || lastOrder === "") board.appendChild(refs.el);
+    if (movedUp) moved.push(refs.el);
   });
+  lastOrder = orderKey;
 
-  // FLIP (Last / Invert / Play): smoothly slide rows to their new rank
-  if (firstTop.size) {
+  if (firstTop && firstTop.size) {
     const toAnimate = [];
-    for (const el of board.children) {
-      const prev = firstTop.get(el.dataset.rowId);
-      if (prev === undefined) continue;
-      const dy = prev - el.getBoundingClientRect().top;
+    for (const r of rows) {
+      const prev = firstTop.get(r.id);
+      const refs = rowEls.get(r.id);
+      if (prev === undefined || !refs) continue;
+      const dy = prev - refs.el.getBoundingClientRect().top;
       if (Math.abs(dy) > 1) {
-        el.style.transition = "none";
-        el.style.transform = `translateY(${dy}px)`;
-        toAnimate.push(el);
+        refs.el.style.transition = "none";
+        refs.el.style.transform = `translateY(${dy}px)`;
+        toAnimate.push(refs.el);
       }
     }
     if (toAnimate.length) {
-      void board.offsetHeight; // force reflow so starting transform applies
+      void board.offsetHeight;
       requestAnimationFrame(() => {
         for (const el of toAnimate) {
           el.style.transition = "transform 340ms cubic-bezier(.22, 1, .36, 1), background .25s ease";
@@ -136,8 +177,6 @@ function render() {
           for (const el of moved) el.classList.remove("moved-up");
         }, 420);
       });
-    } else if (moved.length) {
-      setTimeout(() => { for (const el of moved) el.classList.remove("moved-up"); }, 420);
     }
   }
 
@@ -152,65 +191,126 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(t);
-  t = setTimeout(() => el.classList.remove("show"), 2000);
+  t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function persistMyVotes() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try { localStorage.setItem("bbk13-my-votes", JSON.stringify(myVotes)); } catch {}
+  }, 500);
+}
+
+function scheduleFlush(immediate = false) {
+  if (immediate || totalPending() >= MAX_BATCH) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+    flush();
+    return;
+  }
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    flush();
+  }, FLUSH_DEBOUNCE_MS);
 }
 
 async function flush() {
-  if (busy) return;
-  busy = true;
-  const batch = queued.splice(0, queued.length);
-  const touches = new Set(batch);
-  document.querySelectorAll(".vote").forEach(b => { if (touches.has(b.dataset.id)) b.classList.add("tap"); });
-  await new Promise(r => setTimeout(r, DELAY));
+  if (flushing || !totalPending()) return;
+  flushing = true;
+
+  // Move pending taps into inFlightDelta (capped at MAX_BATCH per request)
+  const batch = {};
+  let batchTotal = 0;
+  let lastId = null;
+  for (const f of FINALISTS) {
+    const avail = pendingDelta[f.id] || 0;
+    if (!avail) continue;
+    const take = Math.min(avail, MAX_BATCH - batchTotal);
+    if (take <= 0) break;
+    batch[f.id] = take;
+    pendingDelta[f.id] -= take;
+    inFlightDelta[f.id] += take;
+    batchTotal += take;
+    lastId = f.id;
+  }
 
   try {
     if (apiOnline) {
-      for (const id of batch) {
-        const ch = await solve(await getChallenge());
-        const res = await fetch(API_BASE + "/api/vote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contestantId: id, voterToken, challenge: ch, website: "" })
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          toast(err.error || "Vote throttled — slow down a little");
-          break;
+      const ch = await solve(await getChallenge());
+      const res = await fetch(API_BASE + "/api/vote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ votes: batch, voterToken, challenge: ch, website: "" })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        // Roll back rejected batch
+        for (const [id, n] of Object.entries(batch)) {
+          myVotes[id] = Math.max(0, (myVotes[id] || 0) - n);
         }
-        const data = await res.json();
-        counts = data.counts || counts;
-        myVotes[id] = (myVotes[id] || 0) + 1;
+        toast(err.error || "Slow down a little — try again");
+        if (res.status === 429) {
+          nextChallenge = null;
+          rateLimitedUntil = Date.now() + 1500;
+        }
+        return;
       }
+      const data = await res.json();
+      if (data.counts) serverCounts = data.counts;
+      prefetchChallenge();
     } else {
-      for (const id of batch) {
-        counts[id] = (counts[id] || 0) + 1;
-        myVotes[id] = (myVotes[id] || 0) + 1;
-      }
+      for (const [id, n] of Object.entries(batch)) serverCounts[id] = (serverCounts[id] || 0) + n;
     }
-    try { localStorage.setItem("bbk13-my-votes", JSON.stringify(myVotes)); } catch {}
-    if (batch.length) {
-      const f = FINALISTS.find(x => x.id === batch[batch.length - 1]);
-      toast(`${f.name} +${batch.length} · ${view()[0].name} leads`);
+    if (lastId) {
+      const f = FINALISTS.find(x => x.id === lastId);
+      toast(`${f.name} +${batchTotal} · ${view()[0].name} leads`);
     }
   } catch {
-    toast("Network error — please try again");
+    // Keep optimistic count intact? Re-queue so a brief blip doesn't drop votes
+    for (const [id, n] of Object.entries(batch)) pendingDelta[id] += n;
+    toast("Network blip — retrying votes");
   } finally {
-    busy = false;
-    render();
-    if (queued.length) flush();
+    for (const [id, n] of Object.entries(batch)) inFlightDelta[id] = Math.max(0, inFlightDelta[id] - n);
+    flushing = false;
+    persistMyVotes();
+    render(true);
+    if (totalPending()) scheduleFlush(totalPending() >= MAX_BATCH);
   }
 }
+
+const MIN_CLICK_GAP_MS = 180; // allows ~5 votes/sec auto-clickers, ignores crazy 100/sec spam
+let lastTapAt = 0;
+let rateLimitedUntil = 0;
 
 document.getElementById("board").addEventListener("click", e => {
   const btn = e.target.closest("[data-id]");
   if (!btn) return;
-  queued.push(btn.dataset.id);
-  flush();
+  const now = Date.now();
+  if (now < rateLimitedUntil) return;
+  if (now - lastTapAt < MIN_CLICK_GAP_MS) {
+    return; // smoothly cap local auto-clicker speed without lag or 429 storms
+  }
+  lastTapAt = now;
+  const id = btn.dataset.id;
+  pendingDelta[id] = (pendingDelta[id] || 0) + 1;
+  myVotes[id] = (myVotes[id] || 0) + 1;
+
+  // Instant 0ms visual feedback without layout thrashing
+  btn.classList.add("tap");
+  setTimeout(() => btn.classList.remove("tap"), 90);
+  render(true);
+  persistMyVotes();
+  scheduleFlush();
+});
+
+// Flush any queued taps when user leaves/switches tab
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && totalPending()) scheduleFlush(true);
 });
 
 load();
-
-// Keep the leaderboard live as other fans vote (pauses in background tabs)
 setInterval(() => {
-  if (apiOnline && !busy && !queued.length && document.visibilityState === "visible") load();
-}, 10_000);
+  if (apiOnline && !flushing && !totalPending() && document.visibilityState === "visible") load();
+}, POLL_MS);

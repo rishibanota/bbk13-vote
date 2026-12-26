@@ -5,17 +5,17 @@ const root = __dirname;
 const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 let js = fs.readFileSync(path.join(root, "app.js"), "utf8");
 
+const apiBase = process.env.BBK_API_BASE || "https://YOUR-BACKEND.onrender.com";
 const REMOTE = {
-  "assets/dhanush.webp": "https://static.wikia.nocookie.net/bigbrother/images/2/20/Kannada13_Dhanush_Large.jpg/revision/latest/scale-to-width-down/1200?cb=20260907071008",
-  "assets/asiya.webp": "https://static.wikia.nocookie.net/bigbrother/images/3/35/Kannada13_Asiya_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907081453",
-  "assets/thandav.webp": "https://static.wikia.nocookie.net/bigbrother/images/e/eb/Kannada13_Thandav_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907081753",
-  "assets/ganavi.webp": "https://static.wikia.nocookie.net/bigbrother/images/e/e2/Kannada13_Ganavi_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260927191620",
-  "assets/yashas.webp": "https://static.wikia.nocookie.net/bigbrother/images/6/63/Kannada13_Yashas_Large.jpg/revision/latest/thumbnail/width/720/height/900?cb=20260907082658"
+  "assets/dhanush.webp": `${apiBase}/assets/dhanush.webp`,
+  "assets/asiya.webp": `${apiBase}/assets/asiya.webp`,
+  "assets/thandav.webp": `${apiBase}/assets/thandav.webp`,
+  "assets/ganavi.webp": `${apiBase}/assets/ganavi.webp`,
+  "assets/yashas.webp": `${apiBase}/assets/yashas.webp`
 };
 for (const [local, remote] of Object.entries(REMOTE)) js = js.split(local).join(remote);
 
 // API base placeholder: replace after deploying backend (or paste your URL here before installing the theme)
-const apiBase = process.env.BBK_API_BASE || "https://YOUR-BACKEND.onrender.com";
 js = `window.BBK_API_BASE = ${JSON.stringify(apiBase)};\n` + js;
 
 const html = `<?xml version="1.0" encoding="UTF-8" ?>

@@ -28,14 +28,16 @@ h1 { font-size: clamp(28px, 5vw, 38px); margin: 10px 0 2px; letter-spacing: -.02
 .sub { color: var(--muted); margin: 0; font-size: 13px; }
 .sub strong { color: var(--ink); }
 
-.board { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; position: relative; }
 .row {
   display: grid; grid-template-columns: 34px 46px 1fr auto; align-items: center; gap: 14px;
-  padding: 14px 18px; border-bottom: 1px solid var(--line);
+  padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--surface);
+  will-change: transform; transition: background .25s ease;
 }
 .row:last-child { border-bottom: 0; }
 .row.leader { background: var(--accent-bg); }
 .row.yours { box-shadow: inset 3px 0 0 var(--accent); }
+.row.moved-up { z-index: 2; box-shadow: inset 3px 0 0 var(--accent), 0 6px 18px rgba(201, 139, 30, .14); }
 
 .rank { font-size: 17px; font-weight: 800; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 .row.leader .rank { color: var(--accent); }
@@ -57,7 +59,7 @@ h1 { font-size: clamp(28px, 5vw, 38px); margin: 10px 0 2px; letter-spacing: -.02
 }
 .vote:hover { border-color: var(--accent); color: var(--accent); }
 .vote.tap { transform: scale(.96); background: var(--accent); border-color: var(--accent); color: #fff; }
-.row.yours .vote { background: var(--accent); border-color: var(--accent); color: #fff; cursor: default; }
+.row.yours .vote { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
 
 .actions { margin: 14px 4px 0; font-size: 13px; color: var(--muted); }
 .note { text-align: center; color: var(--muted); font-size: 12px; margin: 22px 0 0; }

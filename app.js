@@ -59,24 +59,87 @@ function view() {
     .sort((a, b) => b.votes - a.votes || a.idx - b.idx);
 }
 
+const prevRanks = new Map();
+
+function ensureRow(board, f) {
+  let el = board.querySelector(`[data-row-id="${f.id}"]`);
+  if (el) return el;
+  el = document.createElement("div");
+  el.className = "row";
+  el.dataset.rowId = f.id;
+  el.innerHTML = `
+    <div class="rank"></div>
+    <img src="${f.photo}" alt="${f.name}" />
+    <div class="info">
+      <div class="name">${f.name} <span class="kn">${f.kn}</span> <span class="pill" hidden></span></div>
+      <div class="votes"><b>0</b> votes</div>
+    </div>
+    <button type="button" class="vote" data-id="${f.id}">Vote +1</button>`;
+  board.appendChild(el);
+  return el;
+}
+
 function render() {
+  const board = document.getElementById("board");
   const rows = view();
   const total = rows.reduce((s, r) => s + r.votes, 0);
   const mine = Object.values(myVotes).reduce((a, b) => a + b, 0);
 
-  document.getElementById("board").innerHTML = rows.map((f, i) => {
+  // FLIP (First): capture current row Y positions before reordering
+  const firstTop = new Map();
+  for (const el of board.children) {
+    if (el.dataset.rowId) firstTop.set(el.dataset.rowId, el.getBoundingClientRect().top);
+  }
+
+  const moved = [];
+  rows.forEach((f, i) => {
     const n = myVotes[f.id] || 0;
-    return `
-    <div class="row ${i === 0 ? "leader" : ""} ${n ? "yours" : ""}">
-      <div class="rank">#${i + 1}</div>
-      <img src="${f.photo}" alt="${f.name}" />
-      <div class="info">
-        <div class="name">${f.name} <span class="kn">${f.kn}</span> ${n ? `<span class="pill">+${n} yours</span>` : ""}</div>
-        <div class="votes"><b>${f.votes}</b> vote${f.votes === 1 ? "" : "s"}${total ? ` · ${(f.votes / total * 100).toFixed(1)}%` : ""}</div>
-      </div>
-      <button type="button" class="vote" data-id="${f.id}">Vote +1</button>
-    </div>`;
-  }).join("");
+    const el = ensureRow(board, f);
+    const oldRank = prevRanks.has(f.id) ? prevRanks.get(f.id) : i;
+    prevRanks.set(f.id, i);
+
+    el.className = `row${i === 0 ? " leader" : ""}${n ? " yours" : ""}${i < oldRank ? " moved-up" : ""}`;
+    el.querySelector(".rank").textContent = `#${i + 1}`;
+    const pill = el.querySelector(".pill");
+    if (n) { pill.hidden = false; pill.textContent = `+${n} yours`; }
+    else { pill.hidden = true; }
+    el.querySelector(".votes").innerHTML = `<b>${f.votes}</b> vote${f.votes === 1 ? "" : "s"}${total ? ` · ${(f.votes / total * 100).toFixed(1)}%` : ""}`;
+    const btn = el.querySelector(".vote");
+    btn.classList.remove("tap");
+
+    board.appendChild(el); // reorders live DOM node sorted by votes descending
+    if (i < oldRank) moved.push(el);
+  });
+
+  // FLIP (Last / Invert / Play): smoothly slide rows to their new rank
+  if (firstTop.size) {
+    const toAnimate = [];
+    for (const el of board.children) {
+      const prev = firstTop.get(el.dataset.rowId);
+      if (prev === undefined) continue;
+      const dy = prev - el.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) {
+        el.style.transition = "none";
+        el.style.transform = `translateY(${dy}px)`;
+        toAnimate.push(el);
+      }
+    }
+    if (toAnimate.length) {
+      void board.offsetHeight; // force reflow so starting transform applies
+      requestAnimationFrame(() => {
+        for (const el of toAnimate) {
+          el.style.transition = "transform 340ms cubic-bezier(.22, 1, .36, 1), background .25s ease";
+          el.style.transform = "translateY(0)";
+        }
+        setTimeout(() => {
+          for (const el of toAnimate) { el.style.transition = ""; el.style.transform = ""; }
+          for (const el of moved) el.classList.remove("moved-up");
+        }, 420);
+      });
+    } else if (moved.length) {
+      setTimeout(() => { for (const el of moved) el.classList.remove("moved-up"); }, 420);
+    }
+  }
 
   document.getElementById("summary").textContent = mine
     ? `${mine} vote${mine === 1 ? "" : "s"} cast · ${rows[0].name} leads with ${rows[0].votes}`
@@ -146,3 +209,8 @@ document.getElementById("board").addEventListener("click", e => {
 });
 
 load();
+
+// Keep the leaderboard live as other fans vote (pauses in background tabs)
+setInterval(() => {
+  if (apiOnline && !busy && !queued.length && document.visibilityState === "visible") load();
+}, 10_000);
